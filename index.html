@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>주변 소리 듣기</title>
+<style>
+  :root { --bg:#0b0f1a; --card:#151b2b; --fg:#e8ecf5; --mut:#8a94ad; --acc:#4f8cff; --on:#2ecc71; --err:#ff5c5c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR",system-ui,sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { margin:0 0 20px; color:var(--mut); font-size:13px; }
+  .power { display:flex; justify-content:center; margin:10px 0 18px; }
+  #btn { width:170px; height:170px; border-radius:50%; border:none; color:#fff; font-size:20px; font-weight:700;
+    background:radial-gradient(circle at 30% 25%, #6aa3ff, #2f5fd0); box-shadow:0 10px 30px #2f5fd055; cursor:pointer;
+    transition:.2s; position:relative; }
+  #btn.on { background:radial-gradient(circle at 30% 25%, #5ee59a, #1f9a57); box-shadow:0 0 0 0 #2ecc7188; animation:pulse 1.8s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 28px #2ecc7100; } 100% { box-shadow:0 0 0 0 #2ecc7100; } }
+  #status { text-align:center; font-size:14px; color:var(--mut); min-height:20px; margin-bottom:14px; }
+  #status.err { color:var(--err); }
+  .card { background:var(--card); border-radius:16px; padding:16px; margin-bottom:12px; }
+  label { display:flex; justify-content:space-between; font-size:14px; margin-bottom:8px; }
+  label span.v { color:var(--acc); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--acc); height:28px; }
+  select { width:100%; padding:12px; border-radius:10px; background:#0e1424; color:var(--fg); border:1px solid #27304a; font-size:14px; }
+  .row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; font-size:14px; }
+  .row small { display:block; color:var(--mut); font-size:12px; margin-top:2px; }
+  .sw { appearance:none; width:46px; height:28px; border-radius:14px; background:#2a3350; position:relative; flex:none; cursor:pointer; transition:.2s; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:.2s; }
+  .sw:checked { background:var(--acc); } .sw:checked::after { left:21px; }
+  .meter { height:10px; background:#0e1424; border-radius:5px; overflow:hidden; }
+  #bar { height:100%; width:0; background:linear-gradient(90deg,#2ecc71,#f1c40f 70%,#ff5c5c); transition:width .06s; }
+  .warn { font-size:12.5px; color:#f1c40f; line-height:1.6; }
+  .warn b { color:#ffd84d; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎧 주변 소리 듣기</h1>
+  <p class="sub">이어폰 마이크로 주변 소리를 실시간으로 이어폰에 출력합니다.</p>
+
+  <div class="power"><button id="btn">시작</button></div>
+  <div id="status">대기 중</div>
+
+  <div class="card">
+    <label>입력 레벨</label>
+    <div class="meter"><div id="bar"></div></div>
+  </div>
+
+  <div class="card">
+    <label>볼륨 <span class="v" id="gv">150%</span></label>
+    <input type="range" id="gain" min="0" max="400" value="150">
+  </div>
+
+  <div class="card">
+    <label>음성 강조 (저음 컷 / 고음 부스트) <span class="v" id="ev">0</span></label>
+    <input type="range" id="eq" min="0" max="10" value="3">
+  </div>
+
+  <div class="card">
+    <label>마이크 선택</label>
+    <select id="dev"><option value="">기본 마이크</option></select>
+  </div>
+
+  <div class="card">
+    <div class="row"><div>노이즈 억제<small>끄면 더 자연스러운 주변음</small></div><input type="checkbox" class="sw" id="ns"></div>
+    <div class="row"><div>자동 게인<small>작은 소리를 자동으로 키움</small></div><input type="checkbox" class="sw" id="agc"></div>
+    <div class="row"><div>리미터<small>갑작스러운 큰 소리 보호</small></div><input type="checkbox" class="sw" id="lim" checked></div>
+  </div>
+
+  <div class="card warn">
+    ⚠️ <b>사용 팁</b><br>
+    • 반드시 <b>이어폰을 착용한 상태</b>에서 켜세요. 스피커로 나가면 하울링이 발생합니다.<br>
+    • 블루투스 이어폰 마이크를 쓰면 통화(HFP) 모드로 전환되어 음질이 낮아지고 약간의 지연이 있을 수 있습니다.<br>
+    • 마이크 목록에서 'Galaxy Buds Live'를 선택하세요. 안 보이면 시작 후 다시 확인하세요.<br>
+    • 장시간 큰 볼륨은 청력에 해롭습니다.
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const btn = $('btn'), statusEl = $('status'), dev = $('dev');
+  let ctx, stream, src, hp, shelf, gain, comp, analyser, raf, wakeLock, running = false;
+
+  const setStatus = (t, err) => { statusEl.textContent = t; statusEl.className = err ? 'err' : ''; };
+
+  async function listDevices(selected) {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    const mics = all.filter(d => d.kind === 'audioinput');
+    dev.innerHTML = '<option value="">기본 마이크</option>';
+    mics.forEach((d, i) => {
+      if (d.deviceId === 'default' || d.deviceId === 'communications') return;
+      const o = document.createElement('option');
+      o.value = d.deviceId; o.textContent = d.label || `마이크 ${i + 1}`;
+      dev.appendChild(o);
+    });
+    if (selected) dev.value = selected;
+  }
+
+  async function start() {
+    if (!navigator.mediaDevices?.getUserMedia) { setStatus('이 브라우저는 마이크를 지원하지 않습니다 (HTTPS 필요).', true); return; }
+    try {
+      setStatus('마이크 연결 중…');
+      const audio = {
+        echoCancellation: false,
+        noiseSuppression: $('ns').checked,
+        autoGainControl: $('agc').checked,
+        channelCount: 1,
+        latency: 0
+      };
+      if (dev.value) audio.deviceId = { exact: dev.value };
+      stream = await navigator.mediaDevices.getUserMedia({ audio });
+
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      await ctx.resume();
+      src = ctx.createMediaStreamSource(stream);
+
+      hp = ctx.createBiquadFilter(); hp.type = 'highpass';
+      shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 2000;
+      gain = ctx.createGain();
+      comp = ctx.createDynamicsCompressor();
+      analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+
+      src.connect(hp); hp.connect(shelf); shelf.connect(gain);
+      gain.connect(analyser);
+      applyParams();
+      routeOutput();
+
+      await listDevices(stream.getAudioTracks()[0].getSettings().deviceId);
+      stream.getAudioTracks()[0].addEventListener('ended', () => stop('마이크 연결이 끊어졌습니다.', true));
+      running = true;
+      btn.textContent = '중지'; btn.classList.add('on');
+      setStatus('듣는 중… (이어폰을 착용하세요)');
+      meter();
+      try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: '주변 소리 듣는 중' });
+        navigator.mediaSession.setActionHandler('pause', () => stop());
+      }
+    } catch (e) {
+      stop(e.name === 'NotAllowedError' ? '마이크 권한을 허용해주세요.' : '오류: ' + (e.message || e.name), true);
+    }
+  }
+
+  function routeOutput() {
+    try { gain.disconnect(); } catch {}
+    try { comp.disconnect(); } catch {}
+    gain.connect(analyser);
+    if ($('lim').checked) { gain.connect(comp); comp.connect(ctx.destination); }
+    else gain.connect(ctx.destination);
+  }
+
+  function applyParams() {
+    if (!ctx) return;
+    const g = $('gain').value / 100, e = +$('eq').value;
+    gain.gain.setTargetAtTime(g, ctx.currentTime, 0.02);
+    hp.frequency.value = 80 + e * 30;
+    shelf.gain.value = e * 1.2;
+    comp.threshold.value = -12; comp.knee.value = 6; comp.ratio.value = 20;
+    comp.attack.value = 0.003; comp.release.value = 0.15;
+    $('gv').textContent = Math.round(g * 100) + '%';
+    $('ev').textContent = e;
+  }
+
+  function meter() {
+    const buf = new Uint8Array(analyser.fftSize);
+    const tick = () => {
+      analyser.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      $('bar').style.width = Math.min(100, peak / 128 * 100 * 1.5) + '%';
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  function stop(msg, err) {
+    running = false;
+    cancelAnimationFrame(raf);
+    stream?.getTracks().forEach(t => t.stop());
+    ctx?.close();
+    wakeLock?.release?.().catch(() => {});
+    ctx = stream = null;
+    btn.textContent = '시작'; btn.classList.remove('on');
+    $('bar').style.width = '0';
+    setStatus(msg || '대기 중', err);
+  }
+
+  async function restart() { if (running) { stop(); await start(); } }
+
+  btn.onclick = () => running ? stop() : start();
+  $('gain').oninput = $('eq').oninput = applyParams;
+  $('lim').onchange = () => ctx && routeOutput();
+  dev.onchange = $('ns').onchange = $('agc').onchange = restart;
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => listDevices(dev.value));
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && running) {
+      ctx?.state === 'suspended' && ctx.resume();
+      try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+    }
+  });
+  applyParams();
+})();
+</script>
+</body>
+</html>
